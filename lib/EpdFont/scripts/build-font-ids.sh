@@ -30,7 +30,7 @@ FONTS = [(f"{family.upper()}_{size}", [f"{family}_{size}_{style}.h"
 FONTS += [
     ("UI_10", ["ubuntu_10_regular.h", "ubuntu_10_bold.h"]),
     ("UI_12", ["ubuntu_12_regular.h", "ubuntu_12_bold.h"]),
-    ("SMALL", ["notosans_8_regular.h"]),
+    ("SMALL", ["ubuntu_8_regular.h"]),
 ]
 
 

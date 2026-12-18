@@ -9,12 +9,18 @@ extern HalClock halClock;  // Singleton
 class HalClock {
   bool _available = false;
   mutable Rtc _sdkRtc;
-  mutable uint8_t _cachedHour = 0;
-  mutable uint8_t _cachedMinute = 0;
+  // The RTC keeps UTC; local time comes from newlib's localtime_r under the
+  // POSIX TZ rule set via setTimezone(), so zones with DST are correct
+  // year-round. Cached as a UTC epoch to keep the RTC bus quiet.
+  mutable time_t _cachedUtc = 0;
   mutable bool _hasCachedTime = false;
   mutable unsigned long _lastPollMs = 0;
+  mutable unsigned long _lastReadMs = 0;  // millis() of the last successful chip read
 
   static constexpr unsigned long CLOCK_POLL_MS = 10000;  // 10 seconds
+
+  // The cached UTC epoch, refreshed from the chip at most every CLOCK_POLL_MS.
+  bool cachedUtc(time_t& out) const;
 
  public:
   // Call after BoardConfig has selected the active device.
@@ -23,30 +29,32 @@ class HalClock {
   // True if an RTC is present on this device
   bool isAvailable() const { return _available; }
 
-  // Get current hour (0-23) and minute (0-59).
-  // Returns false if RTC is not available.
-  bool getTime(uint8_t& hour, uint8_t& minute) const;
+  // Set the POSIX TZ rule (e.g. "CET-1CEST,M3.5.0,M10.5.0/3") applied to every
+  // read. nullptr/empty falls back to UTC. Drops the read cache so the change
+  // shows immediately.
+  void setTimezone(const char* posixTz);
 
-  // Format time into a caller-provided buffer.
+  // Current UTC epoch from the RTC, the clock the status bar shows, advanced by the time since
+  // the last successful chip read. Returns false if RTC is not available or no read has
+  // succeeded for a few polls, so a failing chip is not taken for a stopped clock.
+  bool utcNow(time_t& out) const;
+
+  // Current wall-clock time in the configured timezone.
+  // Returns false if RTC is not available.
+  bool localTime(struct tm& out) const;
+
+  // Format the local time into a caller-provided buffer.
   // 24h mode produces "HH:MM" (needs >=6 bytes); 12h mode produces "H:MM AM"/"HH:MM PM" (needs >=9 bytes).
-  // utcOffsetQuarterHoursBiased: biased quarter-hour offset (48 = UTC+0, 0 = UTC-12, 104 = UTC+14).
-  // use12Hour: when true, format as 12-hour clock with AM/PM suffix.
   // Returns false if RTC is not available.
-  bool formatTime(char* buf, size_t bufSize, uint8_t utcOffsetQuarterHoursBiased = 48, bool use12Hour = false) const;
+  bool formatTime(char* buf, size_t bufSize, bool use12Hour = false) const;
 
-  // Returns the raw RTC date and time before any user-configured timezone offset is
-  // applied. The RTC is synced in UTC, so callers needing local wall-clock time should
-  // apply SETTINGS.clockUtcOffsetQ themselves.
-  //
-  // Unlike getTime(), this does not use the 10s poll cache: callers are infrequent
-  // (session start, stats screens) and a cached date would be wrong across midnight.
-  // Returns false if the RTC is unavailable or the read fails.
+  // Local calendar date and time in the configured timezone (CrossEye: Reading Stats, header date).
+  // Uses the 10 s poll cache, so a date can lag a real midnight by that much. Returns false if the
+  // RTC is unavailable or the date is invalid.
   bool getDateTime(uint16_t& year, uint8_t& month, uint8_t& day, uint8_t& hour, uint8_t& minute) const;
 
-  // Format the date into a caller-provided buffer as "Mon D, YYYY" (needs >=13 bytes).
-  // utcOffsetQuarterHoursBiased matches formatTime so the date rolls over at local midnight.
-  // Returns false if the RTC is unavailable or the date is invalid.
-  bool formatDate(char* buf, size_t bufSize, uint8_t utcOffsetQuarterHoursBiased = 48) const;
+  // Format the local date as "Mon D, YYYY" (needs >=13 bytes).
+  bool formatDate(char* buf, size_t bufSize) const;
 
   // Sync the RTC from an NTP server. Requires WiFi to be connected.
   // Blocks for up to ~5s while waiting for SNTP response.

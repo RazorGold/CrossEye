@@ -16,11 +16,11 @@ constexpr int kHeaderDateRightInset = 12;
 constexpr int kHeaderDateBottomGap = 10;
 
 bool formatHeaderDate(char* buf, const size_t len) {
-  if (!gpio.deviceIsX3()) return false;
+  if (!halClock.isAvailable()) return false;  // any board with an RTC (X3, X4 Classic), not just X3
   // CrossInk tracks a separate clockDateHasBeenSynced flag; CrossPoint has a single
   // clockHasBeenSynced covering the whole RTC sync, which is the same guarantee here.
   if (!SETTINGS.clockHasBeenSynced) return false;
-  return halClock.formatDate(buf, len, SETTINGS.clockUtcOffsetQ);
+  return halClock.formatDate(buf, len);
 }
 }  // namespace
 

@@ -250,21 +250,6 @@ bool getCurrentLocalReadingStatsDateTime(ReadingStatsDateTime& outDateTime) {
     return false;
   }
 
-  const int offsetQuarterHours = static_cast<int>(SETTINGS.clockUtcOffsetQ) - 48;
-  const int offsetMinutes = offsetQuarterHours * 15;
-  int totalMinutes = static_cast<int>(outDateTime.hour) * 60 + static_cast<int>(outDateTime.minute) + offsetMinutes;
-
-  while (totalMinutes < 0) {
-    addDaysToReadingStatsDate(outDateTime.date, -1);
-    totalMinutes += 24 * 60;
-  }
-  while (totalMinutes >= 24 * 60) {
-    addDaysToReadingStatsDate(outDateTime.date, 1);
-    totalMinutes -= 24 * 60;
-  }
-
-  outDateTime.hour = static_cast<uint8_t>(totalMinutes / 60);
-  outDateTime.minute = static_cast<uint8_t>(totalMinutes % 60);
   return outDateTime.isValid();
 }
 

@@ -1,5 +1,4 @@
 #pragma once
-#include <I18n.h>
 
 #include "fontIds.h"
 
